@@ -1,0 +1,46 @@
+name: Slither Security Audit
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+
+jobs:
+  slither-analysis:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v3
+
+      - name: 🛠 Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y python3-pip
+          pip3 install slither-analyzer
+
+      - name: 📦 Install Node dependencies
+        run: npm install
+
+      - name: 🔍 Run Slither Analysis
+        run: |
+          mkdir -p slither_report
+          slither ./contracts/EscrowPUYOK.sol --solc-remaps @openzeppelin=node_modules/@openzeppelin > slither_report/slither_report.txt
+
+      - name: 📤 Upload report as artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: slither-report
+          path: slither_report/
+
+      - name: 📩 Send report to Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          REPORT_TEXT=$(cat slither_report/slither_report.txt | head -n 30)
+          curl -s -X POST https://api.telegram.org/bot$BOT_TOKEN/sendMessage \
+            -d chat_id=$CHAT_ID \
+            -d text="🚨 Slither Audit Result:\n$REPORT_TEXT"
